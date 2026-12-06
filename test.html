@@ -146,10 +146,14 @@
         'https://dash.cloudflare.com/8f2c41/bashouk.com/dns/records', 'bashouk.com', 'none', 'dash.cloudflare.com'],
       ['Registrar : gestion du domaine', 'Sur namecheap.com, « mysite.com » ouvre la gestion du domaine, sur Namecheap.',
         'https://ap.www.namecheap.com/domains/domaincontrolpanel/mysite.com/domain', 'mysite.com', 'none', 'ap.www.namecheap.com'],
-      ['Faux site qui écrit une marque', 'Un faux site affiche « paypal.com » sur un bouton vers lui-même : reste un piège.',
-        'https://www.phish-shop.com/login', 'paypal.com', 'danger', 'www.phish-shop.com'],
-      ['Le bouton part ailleurs', 'Sur Cloudflare, « bashouk.com » mène en fait à un autre site : reste un piège.',
-        'https://cloud-dash-login.com/bashouk.com', 'bashouk.com', 'danger', 'dash.cloudflare.com']
+      ['Page piège hébergée chez Google', 'Dans Gmail, « www.paypal.com » mène à une page Google Sites : même domaine google.com, mais reste un piège.',
+        'https://sites.google.com/view/paypal-verify', 'www.paypal.com', 'danger', 'mail.google.com'],
+      ['Site du gouvernement', 'Sur un site en gov.il, « GOV.IL » mène à www.gov.il : même gouvernement.',
+        'https://www.gov.il/he', 'GOV.IL', 'none', 'govextra.gov.il'],
+      ['Bouton Partager', 'Sur un journal, le bouton Facebook « Partager » transporte l’adresse de l’article : pas une redirection.',
+        'https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.bbc.com%2Fnews', 'Partager', 'none', 'www.bbc.com'],
+      ['Le bouton part ailleurs', 'Sur Cloudflare, « bashouk.com » mène en fait à un autre site : alerte jaune, sans blocage (site inconnu).',
+        'https://cloud-dash-login.com/bashouk.com', 'bashouk.com', 'caution', 'dash.cloudflare.com']
     ];
     const SAMESITE_EN = [
       ['Cloudflare: my domains', 'On dash.cloudflare.com, the “bashouk.com” button opens the domain page, on Cloudflare.', 'bashouk.com'],

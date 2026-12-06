@@ -190,9 +190,43 @@ check('dashboard label: and stays silent', same(r, 'dash.cloudflare.com'));
 r = onPage('https://phish-shop.com/login', 'paypal.com', 'www.phish-shop.com');
 check('own-site link still lies about a brand', r && r.severity === 'danger', summary(r));
 r = onPage('https://dash.cloudflare.com/abc', 'bashouk.com', 'www.other-site.com');
-check('other page: text lie still caught', r && r.severity === 'danger', summary(r));
+check('other page: unknown site in the text warns', r && r.severity === 'caution', summary(r));
 r = analyzeLink('https://dash.cloudflare.com/abc', 'bashouk.com');
-check('no page host: text lie still caught', r && r.severity === 'danger', summary(r));
+check('no page host: unknown site in the text warns', r && r.severity === 'caution', summary(r));
+
+// --- Government suffixes (gov.il is a public suffix, like co.uk) ------------
+r = onPage('https://www.gov.il/he', 'GOV.IL', 'govextra.gov.il');
+check('gov: "GOV.IL" to www.gov.il is clean', r && r.severity === 'none', summary(r));
+r = analyzeLink('https://www.gov.il/he/service', 'services.gov.il');
+check('gov: sibling gov.il sites are clean', r && r.severity === 'none', summary(r));
+r = analyzeLink('https://impots-remboursement.fr/', 'impots.gouv.fr');
+check('gov: gouv.fr text to another site still lies', r && r.severity === 'danger', summary(r));
+r = analyzeLink('https://www.tax.service.gov.uk/', 'GOV.UK');
+check('gov: GOV.UK to service.gov.uk is clean', r && r.severity === 'none', summary(r));
+r = analyzeLink('https://www.service-public.fr/', 'impots.gouv.fr');
+check('gov: service-public.fr belongs to gouv.fr', r && r.severity === 'none', summary(r));
+r = analyzeLink('https://www.gov.uk.tax-refund.co/', 'GOV.UK');
+check('gov: gov.uk as a subdomain of a .co still lies', r && r.severity === 'danger', summary(r));
+
+// --- Same page, same company, share buttons --------------------------------
+r = onPage('https://fr.wikipedia.org/wiki/Amazon', 'Amazon.com', 'fr.wikipedia.org');
+check('same host: a title naming a brand is clean', r && r.severity === 'none', summary(r));
+r = onPage('https://sites.google.com/view/paypal-verify', 'www.paypal.com', 'mail.google.com');
+check('webmail domain: user page naming a brand still lies', r && r.severity === 'danger', summary(r));
+r = analyzeLink('https://www.ikea.com/fr/fr/', 'ikea.fr');
+check('same name: other country ending only warns', r && r.severity === 'caution', summary(r));
+r = analyzeLink('https://ikea.xyz/promo', 'ikea.fr');
+check('same name: cheap ending warns too', r && r.severity === 'caution', summary(r));
+r = onPage('https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fwww.lemonde.fr%2Fa', 'Partager', 'www.lemonde.fr');
+check('share button: clean', r && r.severity === 'none', summary(r));
+r = onPage('https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fwww.youtube.com%2F', 'Se connecter', 'www.youtube.com');
+check('login inside one company: clean', r && r.severity === 'none', summary(r));
+r = analyzeLink('https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fpaypal-secure-login.com%2F', 'Se connecter');
+check('login returning to a trap: still red', r && r.severity === 'danger', summary(r));
+r = analyzeLink('https://gov-il-refund.com/pay', 'GOV.IL');
+check('gov: "GOV.IL" to a .com still lies', r && r.severity === 'danger', summary(r));
+r = analyzeLink('https://evil.co.il/', 'www.gov.il');
+check('gov: gov.il text to co.il still lies', r && r.severity === 'danger', summary(r));
 
 // --- Public Suffix List ------------------------------------------------------
 check('psl: eu.org neighbours differ', _internal.splitHost('foo.eu.org').registrable === 'foo.eu.org');

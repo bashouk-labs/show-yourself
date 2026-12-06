@@ -97,8 +97,22 @@
     'list-manage.com', 'mailchi.mp', 'sendgrid.net', 'mandrillapp.com', 'mailgun.org',
     'sparkpostmail.com', 'exacttarget.com', 'mcsv.net', 'rs6.net', 'awstrack.me', 'klclick.com',
     'klclick1.com', 'hubspotlinks.com', 'hs-sites.com', 'cmail19.com', 'cmail20.com',
-    'sendibt3.com', 'sendibm1.com', 'r.mailjet.com', 'mjt.lu', 'brevo.com', 'emltrk.com'
+    'sendibt3.com', 'sendibm1.com', 'r.mailjet.com', 'mjt.lu', 'brevo.com', 'emltrk.com',
+    'hubspotemail.net', 'sp1-brevo.net', 'mlsend.com', 'mailerlite.com', 'createsend1.com',
+    'convertkit-mail.com', 'convertkit-mail2.com', 'mktomail.com', 'pstmrk.it', 'acemlna.com',
+    'acemlnb.com', 'acemlnc.com', 'acemlnd.com', 'omnisrv.com', 'customeriomail.com', 'ct.sendgrid.net'
   ]);
+
+  /**
+   * Share buttons: they open a "share this page" form, they never send the
+   * visitor to the url= they carry, so that url= is not a redirect.
+   */
+  const SHARE_ENDPOINTS = [
+    /^(www\.|m\.)?facebook\.com\/sharer/, /^(www\.)?(twitter|x)\.com\/(intent|share)/,
+    /^(www\.)?linkedin\.com\/(sharing|shareArticle|cws\/share)/, /^([a-z]+\.)?pinterest\.[a-z.]+\/pin\/create/,
+    /^(www\.)?reddit\.com\/submit/, /^(api|web)\.whatsapp\.com\/send/, /^(t|telegram)\.me\/share/,
+    /^(www\.)?tumblr\.com\/(share|widgets\/share)/, /^bsky\.app\/intent/, /^(www\.)?threads\.net\/intent/
+  ];
 
   /** Query parameters that commonly carry a redirect target. */
   const REDIRECT_PARAMS = new Set([
@@ -207,7 +221,10 @@
     mercadolivre: ['mercadolivre.com.br', 'mercadolibre.com', 'mercadopago.com.br', 'mercadopago.com'],
     israelpost: ['israelpost.co.il'],
     bankhapoalim: ['bankhapoalim.co.il'],
-    leumi: ['leumi.co.il', 'bankleumi.co.il']
+    leumi: ['leumi.co.il', 'bankleumi.co.il'],
+    // Governments with a portal outside their own suffix
+    francegouv: ['service-public.fr', 'gouv.fr'],
+    canadagov: ['canada.ca', 'gc.ca']
   };
 
   /**
@@ -515,6 +532,9 @@
     }
     return 1;
   }
+
+  /** Government suffixes reserved to public bodies: gov.il, gouv.fr, gob.mx, go.jp, gc.ca, gov... */
+  const GOV_SUFFIX_RE = /^(?:(?:gov|gouv|govt|gob|go|gv|gc|mil)\.[a-z]{2}|gov|mil)$/;
 
   /** Is this public suffix trustworthy enough to accept "brand.<suffix>" as official? */
   function isTrustedSuffix(suffix) {
@@ -1081,8 +1101,14 @@
     const redirectTarget = findGenericRedirect(url);
     if (redirectTarget && depth < 3) {
       const target = analyzeLink(redirectTarget, '', null, depth + 1);
-      if (target && target.host.registrableAscii !== reg) {
-        const isDanger = target.severity === 'danger';
+      const targetReg = target && target.host.registrableAscii;
+      const isDanger = Boolean(target) && target.severity === 'danger';
+      // Not worth a warning unless the target itself is a trap: a share button,
+      // a return to the page we are on (login, "share this page"), or a hop
+      // inside one organisation (accounts.google.com → youtube.com).
+      const harmless = Boolean(target) && (isShareEndpoint(url) || targetReg === pageRegistrable(pageHost) ||
+        Array.from(officialGroupsOf(targetReg)).some(function (g) { return officialGroupsOf(reg).has(g); }));
+      if (target && targetReg !== reg && (isDanger || !harmless)) {
         findings.push({
           level: isDanger ? 'danger' : 'caution',
           kind: 'redirect',
@@ -1100,15 +1126,27 @@
     // A link that stays on the page's own site (dash.cloudflare.com listing
     // "bashouk.com") just labels an item: only a known brand there is a lie.
     const staysOnPage = !host.isIP && pageRegistrable(pageHost) === reg;
+    // Same exact host as the page (fr.wikipedia.org → fr.wikipedia.org/wiki/Amazon):
+    // plain navigation inside the page we are already on, the text is a title.
+    const sameHost = staysOnPage && normalizeHost(pageHost) === url.hostname.toLowerCase();
+    const destGov = govRoot(url.hostname.toLowerCase());
     extractDomainsFromText(linkText).forEach(function (d) {
-      if (d.registrable === reg || reported.has(d.registrable)) return;
+      if (sameHost || d.registrable === reg || reported.has(d.registrable)) return;
+      // "GOV.IL" on a link to www.gov.il: both sit under a government suffix
+      // that nobody can register, so they are the same owner.
+      if (destGov && govRoot(d.ascii) === destGov) return;
       const textGroups = officialGroupsOf(d.registrable);
       const sameOrg = Array.from(textGroups).some(function (g) { return destGroups.has(g); });
       if (sameOrg) return;
       if (staysOnPage && textGroups.size === 0) return;
       reported.add(d.registrable);
+      // Block (red) only when the text claims a known brand or a government:
+      // that is what phishing imitates. Any other mismatch (ikea.fr → ikea.com,
+      // a shop and its payment site, a newsletter) warns in yellow without
+      // blocking: a false block makes people uninstall.
+      const claimsKnown = textGroups.size > 0 || govRoot(d.ascii) !== '';
       findings.push({
-        level: isShortener || isTracker ? 'caution' : 'danger',
+        level: isShortener || isTracker || !claimsKnown ? 'caution' : 'danger',
         title: t('f.textLies.title'),
         detail: t('f.textLies.detail', { written: d.written, reg: host.registrableDisplay }) +
           (isShortener || isTracker ? t('f.textLies.masked') : '')
@@ -1335,8 +1373,27 @@
   }
 
   /** Registrable domain of the page's hostname, or '' (IP, localhost, none). */
+  function normalizeHost(value) {
+    return String(value || '').toLowerCase().replace(/\.$/, '');
+  }
+
+  /** The government suffix a host sits under ("www.tax.service.gov.uk" → "gov.uk"), or ''. */
+  function govRoot(hostAscii) {
+    const labels = normalizeHost(hostAscii).split('.');
+    for (let i = labels.length - 1; i >= 0; i--) {
+      const tail = labels.slice(i).join('.');
+      if (GOV_SUFFIX_RE.test(tail)) return tail;
+    }
+    return '';
+  }
+
+  function isShareEndpoint(url) {
+    const where = url.hostname.toLowerCase() + url.pathname;
+    return SHARE_ENDPOINTS.some(function (re) { return re.test(where); });
+  }
+
   function pageRegistrable(pageHost) {
-    const page = String(pageHost || '').toLowerCase().replace(/\.$/, '');
+    const page = normalizeHost(pageHost);
     if (!page || isIPv4(page) || page.indexOf(':') !== -1 || page.indexOf('.') === -1) return '';
     return splitHost(page).registrable;
   }

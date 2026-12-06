@@ -80,6 +80,7 @@ No build step, no dependencies: plain JavaScript (Manifest V3).
 ```
 node tests/analyzer.test.js     # analyzer unit tests
 node tests/background.test.js   # background unit tests
+node tests/scenarios.test.js    # real-world links: no false alarm, every trap caught
 ```
 
 Open `test.html` in Chrome with the extension loaded to try every case by hand.

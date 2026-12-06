@@ -23,7 +23,7 @@ Console : https://chrome.google.com/webstore/devconsole
 
 | Élément | Statut | Fichier |
 |---|---|---|
-| Zip à envoyer | ✅ | `store/show-yourself-1.2.3-chrome.zip` (sans tests, test.html ni tools) |
+| Zip à envoyer | ✅ | `store/show-yourself-1.2.4-chrome.zip` (sans tests, test.html ni tools) |
 | Icône 128×128 | ✅ | `icons/icon-128.png` (déjà dans le zip) |
 | Captures 1280×800 | ✅ 5 FR + 5 EN, dans l'ordre ci-dessous | `store/screenshots/` |
 | Vignette promo 440×280 | ✅ FR + EN | `store/promo-440x280-*.png` |
